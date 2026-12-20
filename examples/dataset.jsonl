@@ -1,0 +1,10 @@
+{"name": "refund_policy", "input": "What is your refund policy?", "output": "You can return any item within thirty days for a full refund with the receipt."}
+{"name": "store_hours", "input": "When are you open?", "output": "Our stores are open from nine in the morning until nine at night, every day."}
+{"name": "track_order", "input": "Where is my order?", "output": "Your order has shipped and the tracking link was emailed to the address on file."}
+{"name": "password_reset", "input": "How do I reset my password?", "output": "Click forgot password on the login screen and follow the link we email to you."}
+{"name": "cancel_sub", "input": "How do I cancel my subscription?", "output": "Go to account settings, open billing, and choose cancel subscription at the bottom."}
+{"name": "shipping_cost", "input": "How much is shipping?", "output": "Standard shipping is five dollars and is free on orders over fifty dollars total."}
+{"name": "warranty", "input": "Is there a warranty?", "output": "Sorry, I cannot find warranty details for that product right now."}
+{"name": "contact_support", "input": "How do I contact support?", "output": "Email support at help dot example dot com or use the chat widget on any page."}
+{"name": "payment_methods", "input": "What payment methods do you take?", "output": "We accept all major cards, UPI, net banking, and popular digital wallets at checkout."}
+{"name": "damaged_item", "input": "My item arrived damaged.", "output": "Sorry about that, send a photo and we will ship a replacement at no cost to you."}
