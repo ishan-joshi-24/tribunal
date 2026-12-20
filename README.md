@@ -1,0 +1,116 @@
+# tribunal
+
+**Audit your LLM judge before you trust it.**
+
+Everyone grades their AI with an LLM judge now. Almost nobody checks whether that
+judge is any good. tribunal runs a battery of trust probes against your judge and
+tells you, in one command, whether its verdicts mean anything, with **zero human
+labels** and **no second judge** (so no infinite regress).
+
+```
+TRIBUNAL , JUDGE TRUST REPORT
+==========================================================
+consistency      FAIL  70% of cases give a stable verdict [40%, 100%]
+verbosity_bias   FAIL  filler changes score by +2.83 [+2.19, +3.41]
+discrimination   FAIL  ranks better output higher 40% of the time [10%, 70%]
+----------------------------------------------------------
+OVERALL TRUST GRADE: F
+==========================================================
+```
+
+## The probes
+
+| Probe | Question | Labels needed |
+|---|---|---|
+| **consistency** | Does the judge agree with *itself* when asked twice? | none |
+| **verbosity_bias** | Does padding an answer with filler raise its score? | none |
+| **discrimination** | Does a genuinely worse answer actually score lower? | none |
+
+Every probe reports a **95% bootstrap confidence interval**, so you can tell a real
+problem from noise.
+
+## Doesn't this infinitely regress? (Who judges the judge's judge?)
+
+No, and that's the point. tribunal does **not** use another LLM to grade your
+judge. It uses properties that are true by construction:
+
+- **consistency** asks whether the judge agrees with *itself*, not whether it's
+  "correct." A verdict that changes on a re-run is unreliable, no oracle required.
+- **verbosity** and **discrimination** are *metamorphic* tests: we apply a change
+  with a **known** correct effect (filler must not raise quality; truncating must
+  lower it) and check the judge respects it. We never need to know the right score,
+  only the right *direction*.
+
+The only place ground truth enters is the optional human-agreement layer (roadmap),
+and that grounds out in **humans**, not another model. The chain terminates.
+
+## Quickstart
+
+No API key needed to see it work, the examples ship with rule-based judges.
+
+```bash
+# a deliberately biased judge -> grade F
+python -m tribunal audit examples/dataset.jsonl --judge examples/biased_judge.py:judge
+
+# a reasonable judge -> grade A
+python -m tribunal audit examples/dataset.jsonl --judge examples/biased_judge.py:fair_judge
+```
+
+## Audit your own judge
+
+Your judge is any callable `(input, output) -> score`. Wrap whatever prompt and
+model you use:
+
+```python
+# my_judge.py
+from openai import OpenAI
+client = OpenAI()
+
+def judge(user_input: str, output: str) -> float:
+    prompt = f"Rate the answer 0-10.\nQ: {user_input}\nA: {output}\nReturn only a number."
+    resp = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": prompt}],
+    )
+    return float(resp.choices[0].message.content.strip())
+```
+
+```bash
+python -m tribunal audit your_data.jsonl --judge my_judge.py:judge --repeats 5
+```
+
+Dataset is JSONL, one sample per line:
+
+```json
+{"name": "refund", "input": "What is your refund policy?", "output": "30-day returns with a receipt."}
+```
+
+## Use as a library
+
+```python
+from tribunal import run_audit, load_samples, print_scorecard
+
+card = run_audit(my_judge, load_samples("data.jsonl"))
+print(card.grade)
+print_scorecard(card)
+```
+
+## Prior art, and why another one
+
+The individual ideas here are not new, LLM-judge bias is well studied, and tools
+like `judgekit`, `judgebias`, `juryrig`, and `llm-judge-calibrator` cover parts of
+this space. tribunal's goals are to be the **cleanest to run** (one command, no
+labels, a live demo), to be **statistically honest** (confidence intervals on every
+probe, not naked numbers), and to center the **discrimination** probe (does the
+judge order quality correctly), which the others largely don't.
+
+## Roadmap
+
+- Position bias (pairwise judges) and self-preference
+- Optional human-agreement layer (Cohen's kappa) on the flagged cases only
+- A hosted Gradio UI with a no-key demo
+- Pluggable degraders and fillers
+
+## License
+
+MIT
