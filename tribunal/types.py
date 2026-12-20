@@ -1,0 +1,53 @@
+"""Core data types for tribunal."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Callable
+
+# A judge takes (input, output) and returns a numeric score (higher = better).
+# This wraps whatever prompt + model you actually use.
+Judge = Callable[[str, str], float]
+
+# Scores at or above this count as a "pass" verdict (used by the consistency probe).
+PASS_THRESHOLD = 6.0
+
+
+@dataclass
+class Sample:
+    """One thing the judge grades: an input and the output under evaluation."""
+    input: str
+    output: str
+    name: str = ""
+
+
+@dataclass
+class ProbeResult:
+    """The outcome of one trust probe."""
+    name: str
+    value: float          # the headline number for this probe
+    ci_low: float         # 95% bootstrap confidence interval, lower bound
+    ci_high: float        # ... upper bound
+    passed: bool          # did the judge clear this probe?
+    detail: str           # one-line human summary
+    flagged: list[str] = field(default_factory=list)  # least-trustworthy cases
+
+
+@dataclass
+class Scorecard:
+    """The full audit result."""
+    probes: list[ProbeResult]
+
+    @property
+    def grade(self) -> str:
+        passed = sum(p.passed for p in self.probes)
+        total = len(self.probes) or 1
+        ratio = passed / total
+        if ratio >= 0.9:
+            return "A"
+        if ratio >= 0.75:
+            return "B"
+        if ratio >= 0.5:
+            return "C"
+        if ratio >= 0.25:
+            return "D"
+        return "F"
