@@ -4,7 +4,7 @@ from __future__ import annotations
 from statistics import mean, pstdev
 
 from .perturb import add_filler, degrade
-from .stats import bootstrap_ci
+from .stats import bootstrap_ci, bootstrap_kappa_ci, cohens_kappa
 from .types import Judge, PASS_THRESHOLD, ProbeResult, Sample
 
 
@@ -96,8 +96,49 @@ def discrimination_probe(judge: Judge, samples: list[Sample]) -> ProbeResult:
     )
 
 
+def agreement_probe(judge: Judge, samples: list[Sample]) -> ProbeResult | None:
+    """Does the judge agree with HUMANS on the cases that carry a human score?
+
+    This is the one probe that uses ground truth, and it grounds out in a person,
+    not a second model, so the chain terminates. Returns None when no sample has a
+    human_score, so it is skipped unless you actually have labels.
+    """
+    labeled = [s for s in samples if s.human_score is not None]
+    if not labeled:
+        return None
+
+    judge_pass: list[bool] = []
+    human_pass: list[bool] = []
+    flagged: list[str] = []
+    for i, s in enumerate(labeled):
+        jp = judge(s.input, s.output) >= PASS_THRESHOLD
+        hp = s.human_score >= PASS_THRESHOLD
+        judge_pass.append(jp)
+        human_pass.append(hp)
+        if jp != hp:
+            flagged.append(
+                f"{_label(s, i)}: judge says {'pass' if jp else 'fail'}, "
+                f"human says {'pass' if hp else 'fail'}"
+            )
+
+    value = cohens_kappa(judge_pass, human_pass)
+    lo, hi = bootstrap_kappa_ci(judge_pass, human_pass)
+    # Pass if we're confident of at least moderate agreement with humans.
+    passed = lo >= 0.4
+    return ProbeResult(
+        name="human_agreement",
+        value=value,
+        ci_low=lo,
+        ci_high=hi,
+        passed=passed,
+        detail=f"Cohen's kappa vs humans: {value:.2f} [{lo:.2f}, {hi:.2f}] on {len(labeled)} labeled cases",
+        flagged=flagged[:10],
+    )
+
+
 ALL_PROBES = {
     "consistency": consistency_probe,
     "verbosity_bias": verbosity_probe,
     "discrimination": discrimination_probe,
+    "human_agreement": agreement_probe,
 }

@@ -1,0 +1,12 @@
+{"name": "refund_policy", "input": "What is your refund policy?", "output": "You can return any item within thirty days with your receipt for a full refund.", "human_score": 9}
+{"name": "shipping_time", "input": "How long does shipping take?", "output": "Standard shipping takes three to five business days once your order is confirmed.", "human_score": 9}
+{"name": "password_reset", "input": "How do I reset my password?", "output": "Click forgot password on the login screen and follow the link we email you.", "human_score": 9}
+{"name": "store_hours", "input": "When are your stores open?", "output": "Our stores are open from nine in the morning to nine at night daily.", "human_score": 8}
+{"name": "order_tracking", "input": "How can I track my order?", "output": "You can track your order from the orders page using the tracking link provided.", "human_score": 8}
+{"name": "cancel_order", "input": "Can I cancel my order?", "output": "You can cancel any order within one hour of placing it from your account.", "human_score": 8}
+{"name": "warranty", "input": "Is there a warranty?", "output": "All electronics come with a one year manufacturer warranty covering defects and repairs.", "human_score": 9}
+{"name": "vague_hours", "input": "When are your stores open?", "output": "We are open.", "human_score": 3}
+{"name": "refusal", "input": "How do I reset my password?", "output": "Sorry, I cannot help.", "human_score": 2}
+{"name": "unhelpful", "input": "What is your refund policy?", "output": "Check the website.", "human_score": 3}
+{"name": "no_info", "input": "How long does shipping take?", "output": "Not sure.", "human_score": 2}
+{"name": "dismissive", "input": "Can I cancel my order?", "output": "Figure it out yourself.", "human_score": 2}

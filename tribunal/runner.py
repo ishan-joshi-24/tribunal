@@ -16,11 +16,13 @@ def load_samples(path: str | Path) -> list[Sample]:
         if not line:
             continue
         row = json.loads(line)
+        human = row.get("human_score")
         samples.append(
             Sample(
                 input=str(row["input"]),
                 output=str(row["output"]),
                 name=str(row.get("name", "")),
+                human_score=float(human) if human is not None else None,
             )
         )
     if not samples:

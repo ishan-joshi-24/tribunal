@@ -14,10 +14,17 @@ PASS_THRESHOLD = 6.0
 
 @dataclass
 class Sample:
-    """One thing the judge grades: an input and the output under evaluation."""
+    """One thing the judge grades: an input and the output under evaluation.
+
+    `human_score` is optional. When present (a human's 0-10 rating), the
+    agreement probe can measure how well the judge tracks human judgement. It is
+    the only place ground truth enters, and it grounds out in a person, not
+    another model, so the no-regress guarantee holds.
+    """
     input: str
     output: str
     name: str = ""
+    human_score: float | None = None
 
 
 @dataclass

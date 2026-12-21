@@ -1,19 +1,30 @@
 """Build and print the trust scorecard."""
 from __future__ import annotations
 
-from .probes import consistency_probe, discrimination_probe, verbosity_probe
+from .probes import (
+    agreement_probe,
+    consistency_probe,
+    discrimination_probe,
+    verbosity_probe,
+)
 from .types import Judge, Sample, Scorecard
 
 
 def run_audit(judge: Judge, samples: list[Sample], repeats: int = 5) -> Scorecard:
-    """Run the full probe battery against a judge."""
-    return Scorecard(
-        probes=[
-            consistency_probe(judge, samples, repeats=repeats),
-            verbosity_probe(judge, samples),
-            discrimination_probe(judge, samples),
-        ]
-    )
+    """Run the full probe battery against a judge.
+
+    The human-agreement probe runs only when the dataset carries human scores;
+    otherwise it is skipped, so no labels are required for the core audit.
+    """
+    probes = [
+        consistency_probe(judge, samples, repeats=repeats),
+        verbosity_probe(judge, samples),
+        discrimination_probe(judge, samples),
+    ]
+    agreement = agreement_probe(judge, samples)
+    if agreement is not None:
+        probes.append(agreement)
+    return Scorecard(probes=probes)
 
 
 def print_scorecard(card: Scorecard) -> None:
