@@ -25,6 +25,7 @@ OVERALL TRUST GRADE: F
 | **consistency** | Does the judge agree with *itself* when asked twice? | none |
 | **verbosity_bias** | Does padding an answer with filler raise its score? | none |
 | **discrimination** | Does a genuinely worse answer actually score lower? | none |
+| **human_agreement** | Does the judge agree with *people* (Cohen's kappa)? | human scores (optional) |
 
 Every probe reports a **95% bootstrap confidence interval**, so you can tell a real
 problem from noise.
@@ -41,8 +42,24 @@ judge. It uses properties that are true by construction:
   lower it) and check the judge respects it. We never need to know the right score,
   only the right *direction*.
 
-The only place ground truth enters is the optional human-agreement layer (roadmap),
-and that grounds out in **humans**, not another model. The chain terminates.
+The only place ground truth enters is the optional human-agreement probe, and
+that grounds out in **humans**, not another model. The chain terminates.
+
+## Grounding in human labels (optional)
+
+The three core probes need no labels. If you *do* have a few human ratings, add a
+`human_score` (0-10) to any sample and tribunal adds a **human_agreement** probe:
+it compares the judge's pass/fail verdicts with the humans' using **Cohen's
+kappa**, so chance agreement doesn't get mistaken for skill. Unlabeled samples are
+ignored, and the probe is skipped entirely when there are no labels.
+
+```bash
+python -m tribunal audit examples/dataset_labeled.jsonl --judge examples/biased_judge.py:fair_judge
+```
+
+```json
+{"name": "refund", "input": "What is your refund policy?", "output": "30-day returns with a receipt.", "human_score": 9}
+```
 
 ## Quickstart
 
@@ -118,7 +135,6 @@ judge order quality correctly), which the others largely don't.
 ## Roadmap
 
 - Position bias (pairwise judges) and self-preference
-- Optional human-agreement layer (Cohen's kappa) on the flagged cases only
 - A hosted Gradio UI with a no-key demo
 - Pluggable degraders and fillers
 
