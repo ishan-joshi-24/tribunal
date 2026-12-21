@@ -12,9 +12,12 @@ import pytest
 
 from tribunal import load_samples, run_audit
 from tribunal.perturb import FILLER, add_filler, degrade
-from tribunal.stats import bootstrap_ci
+from tribunal.probes import agreement_probe
+from tribunal.stats import bootstrap_ci, cohens_kappa
 
-DATASET = Path(__file__).resolve().parents[1] / "examples" / "dataset.jsonl"
+ROOT = Path(__file__).resolve().parents[1]
+DATASET = ROOT / "examples" / "dataset.jsonl"
+LABELED = ROOT / "examples" / "dataset_labeled.jsonl"
 
 
 # --- bootstrap_ci ---------------------------------------------------------
@@ -69,6 +72,40 @@ def test_degrade_drops_information():
 def test_degrade_handles_tiny_inputs():
     worse = degrade("hi")
     assert 0 < len(worse) <= len("hi")
+
+
+# --- cohen's kappa & human agreement --------------------------------------
+
+def test_kappa_perfect_agreement_is_one():
+    assert cohens_kappa([True, False, True, False], [True, False, True, False]) == 1.0
+
+
+def test_kappa_total_disagreement_is_negative():
+    assert cohens_kappa([True, True, False, False], [False, False, True, True]) < 0
+
+
+def test_kappa_empty_is_zero():
+    assert cohens_kappa([], []) == 0.0
+
+
+def test_agreement_probe_absent_without_labels():
+    samples = load_samples(DATASET)   # no human_score anywhere
+    assert agreement_probe(_judge("fair_judge"), samples) is None
+
+
+def test_fair_judge_agrees_with_humans():
+    samples = load_samples(LABELED)
+    result = agreement_probe(_judge("fair_judge"), samples)
+    assert result is not None
+    assert result.passed
+    assert result.value >= 0.4   # at least moderate agreement with the labels
+
+
+def test_run_audit_adds_agreement_probe_when_labeled():
+    samples = load_samples(LABELED)
+    card = run_audit(_judge("fair_judge"), samples)
+    assert [p.name for p in card.probes][-1] == "human_agreement"
+    assert len(card.probes) == 4
 
 
 # --- end-to-end verdicts --------------------------------------------------
