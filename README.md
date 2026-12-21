@@ -56,6 +56,16 @@ python -m tribunal audit examples/dataset.jsonl --judge examples/biased_judge.py
 python -m tribunal audit examples/dataset.jsonl --judge examples/biased_judge.py:fair_judge
 ```
 
+## Audit a real LLM judge
+
+A real judge calls a model. `examples/llm_judge.py` ships one that grades with
+Claude over the standard library (no SDK, no extra install). Bring your own key:
+
+```bash
+export ANTHROPIC_API_KEY=sk-ant-...
+python -m tribunal audit examples/dataset.jsonl --judge examples/llm_judge.py:judge --repeats 5
+```
+
 ## Audit your own judge
 
 Your judge is any callable `(input, output) -> score`. Wrap whatever prompt and
@@ -63,16 +73,10 @@ model you use:
 
 ```python
 # my_judge.py
-from openai import OpenAI
-client = OpenAI()
-
 def judge(user_input: str, output: str) -> float:
     prompt = f"Rate the answer 0-10.\nQ: {user_input}\nA: {output}\nReturn only a number."
-    resp = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[{"role": "user", "content": prompt}],
-    )
-    return float(resp.choices[0].message.content.strip())
+    score = call_your_model(prompt)   # any LLM, any SDK
+    return float(score)
 ```
 
 ```bash
@@ -93,6 +97,13 @@ from tribunal import run_audit, load_samples, print_scorecard
 card = run_audit(my_judge, load_samples("data.jsonl"))
 print(card.grade)
 print_scorecard(card)
+```
+
+## Development
+
+```bash
+pip install pytest
+pytest
 ```
 
 ## Prior art, and why another one
