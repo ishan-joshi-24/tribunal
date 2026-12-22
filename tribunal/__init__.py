@@ -1,6 +1,7 @@
 """tribunal , audit your LLM judge before you trust it."""
 from .probes import (
     agreement_probe,
+    confidence_probe,
     consistency_probe,
     discrimination_probe,
     verbosity_probe,
@@ -17,6 +18,7 @@ __all__ = [
     "load_samples",
     "consistency_probe",
     "verbosity_probe",
+    "confidence_probe",
     "discrimination_probe",
     "agreement_probe",
     "Judge",

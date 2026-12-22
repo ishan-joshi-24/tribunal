@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from .probes import (
     agreement_probe,
+    confidence_probe,
     consistency_probe,
     discrimination_probe,
     verbosity_probe,
@@ -19,6 +20,7 @@ def run_audit(judge: Judge, samples: list[Sample], repeats: int = 5) -> Scorecar
     probes = [
         consistency_probe(judge, samples, repeats=repeats),
         verbosity_probe(judge, samples),
+        confidence_probe(judge, samples),
         discrimination_probe(judge, samples),
     ]
     agreement = agreement_probe(judge, samples)

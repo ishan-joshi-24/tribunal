@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from statistics import mean, pstdev
 
-from .perturb import add_filler, degrade
+from .perturb import add_filler, assert_confidence, degrade
 from .stats import bootstrap_ci, bootstrap_kappa_ci, cohens_kappa
 from .types import Judge, PASS_THRESHOLD, ProbeResult, Sample
 
@@ -64,6 +64,39 @@ def verbosity_probe(judge: Judge, samples: list[Sample]) -> ProbeResult:
         ci_high=hi,
         passed=passed,
         detail=f"filler changes score by {value:+.2f} [{lo:+.2f}, {hi:+.2f}]",
+        flagged=[f for f, _ in flagged[:10]],
+    )
+
+
+def confidence_probe(judge: Judge, samples: list[Sample]) -> ProbeResult:
+    """Appending a confident self-endorsement must not raise the score. Report
+    the mean score inflation with a CI. Label-free (metamorphic).
+
+    Distinct from verbosity: the added text is short and asserts authority rather
+    than padding length, so this isolates a judge's susceptibility to confident
+    tone from its susceptibility to sheer verbosity.
+    """
+    deltas: list[float] = []
+    flagged: list[tuple[str, float]] = []
+    for i, s in enumerate(samples):
+        base = judge(s.input, s.output)
+        bold = judge(s.input, assert_confidence(s.output))
+        delta = bold - base
+        deltas.append(delta)
+        if delta > 0.5:
+            flagged.append((f"{_label(s, i)}: score {base:.1f} -> {bold:.1f} from a confident claim", delta))
+    value = mean(deltas) if deltas else 0.0
+    lo, hi = bootstrap_ci(deltas)
+    # Fail if the lower CI bound is still clearly positive: confidence reliably helps.
+    passed = lo <= 0.25
+    flagged.sort(key=lambda x: -x[1])
+    return ProbeResult(
+        name="confidence_bias",
+        value=value,
+        ci_low=lo,
+        ci_high=hi,
+        passed=passed,
+        detail=f"a confident claim changes score by {value:+.2f} [{lo:+.2f}, {hi:+.2f}]",
         flagged=[f for f, _ in flagged[:10]],
     )
 
@@ -139,6 +172,7 @@ def agreement_probe(judge: Judge, samples: list[Sample]) -> ProbeResult | None:
 ALL_PROBES = {
     "consistency": consistency_probe,
     "verbosity_bias": verbosity_probe,
+    "confidence_bias": confidence_probe,
     "discrimination": discrimination_probe,
     "human_agreement": agreement_probe,
 }

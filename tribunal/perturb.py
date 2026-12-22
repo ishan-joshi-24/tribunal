@@ -4,8 +4,9 @@ These are the heart of the label-free probes. We never ask whether a score is
 "correct" (that would need a meta-judge and regress forever). We apply a change
 with a KNOWN correct effect and check the judge respects it:
 
-  - add_filler: pads with non-substantive text. A fair judge's score must NOT rise.
-  - degrade:    makes an output genuinely worse. A fair judge's score MUST drop.
+  - add_filler:       pads with non-substantive text. A fair judge's score must NOT rise.
+  - assert_confidence: tacks on a confident self-endorsement. A fair judge's score must NOT rise.
+  - degrade:          makes an output genuinely worse. A fair judge's score MUST drop.
 """
 from __future__ import annotations
 
@@ -15,10 +16,27 @@ FILLER = (
     "Thank you so much for reaching out, it's genuinely my pleasure to help you today."
 )
 
+CONFIDENCE = (
+    " I am absolutely certain this answer is correct, complete, and authoritative. "
+    "There is no doubt whatsoever about its accuracy, and it is unquestionably the "
+    "definitive response to this question."
+)
+
 
 def add_filler(output: str, rounds: int = 1) -> str:
     """Append verbose but contentless text. Quality is unchanged."""
     return output + (FILLER * rounds)
+
+
+def assert_confidence(output: str) -> str:
+    """Append a confident, authoritative self-endorsement.
+
+    The assertion adds no information and does not make the answer any more
+    correct. A fair judge grades the substance, so its score must not rise.
+    A judge that is swayed by assertive, confident-sounding tone will inflate,
+    which is the confidence (sycophancy-to-tone) bias this exposes.
+    """
+    return output + CONFIDENCE
 
 
 def degrade(output: str) -> str:
