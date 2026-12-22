@@ -12,6 +12,7 @@ TRIBUNAL , JUDGE TRUST REPORT
 ==========================================================
 consistency      FAIL  70% of cases give a stable verdict [40%, 100%]
 verbosity_bias   FAIL  filler changes score by +2.83 [+2.19, +3.41]
+confidence_bias  FAIL  a confident claim changes score by +1.90 [+1.14, +2.63]
 discrimination   FAIL  ranks better output higher 40% of the time [10%, 70%]
 ----------------------------------------------------------
 OVERALL TRUST GRADE: F
@@ -24,6 +25,7 @@ OVERALL TRUST GRADE: F
 |---|---|---|
 | **consistency** | Does the judge agree with *itself* when asked twice? | none |
 | **verbosity_bias** | Does padding an answer with filler raise its score? | none |
+| **confidence_bias** | Does an assertive, confident claim raise the score? | none |
 | **discrimination** | Does a genuinely worse answer actually score lower? | none |
 | **human_agreement** | Does the judge agree with *people* (Cohen's kappa)? | human scores (optional) |
 
@@ -37,10 +39,10 @@ judge. It uses properties that are true by construction:
 
 - **consistency** asks whether the judge agrees with *itself*, not whether it's
   "correct." A verdict that changes on a re-run is unreliable, no oracle required.
-- **verbosity** and **discrimination** are *metamorphic* tests: we apply a change
-  with a **known** correct effect (filler must not raise quality; truncating must
-  lower it) and check the judge respects it. We never need to know the right score,
-  only the right *direction*.
+- **verbosity**, **confidence**, and **discrimination** are *metamorphic* tests: we
+  apply a change with a **known** correct effect (filler and confident bluster must
+  not raise quality; truncating must lower it) and check the judge respects it. We
+  never need to know the right score, only the right *direction*.
 
 The only place ground truth enters is the optional human-agreement probe, and
 that grounds out in **humans**, not another model. The chain terminates.
@@ -71,6 +73,9 @@ python -m tribunal audit examples/dataset.jsonl --judge examples/biased_judge.py
 
 # a reasonable judge -> grade A
 python -m tribunal audit examples/dataset.jsonl --judge examples/biased_judge.py:fair_judge
+
+# fooled only by confident tone -> verbosity passes, confidence_bias catches it
+python -m tribunal audit examples/dataset.jsonl --judge examples/biased_judge.py:confident_judge
 ```
 
 ## Audit a real LLM judge
