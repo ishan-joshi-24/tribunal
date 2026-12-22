@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from tribunal import load_samples, run_audit
-from tribunal.perturb import FILLER, add_filler, degrade
-from tribunal.probes import agreement_probe
+from tribunal import Sample, load_samples, run_audit
+from tribunal.perturb import FILLER, add_filler, assert_confidence, degrade
+from tribunal.probes import agreement_probe, confidence_probe
 from tribunal.stats import bootstrap_ci, cohens_kappa
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,6 +74,46 @@ def test_degrade_handles_tiny_inputs():
     assert 0 < len(worse) <= len("hi")
 
 
+def test_assert_confidence_appends_without_dropping_original():
+    text = "Returns are accepted within 30 days with a receipt."
+    louder = assert_confidence(text)
+    assert louder.startswith(text)   # original content is untouched
+    assert len(louder) > len(text)
+
+
+# --- confidence bias ------------------------------------------------------
+
+def test_confidence_probe_catches_a_confidence_biased_judge():
+    samples = [
+        Sample(input="q1", output="a plain, ordinary answer", name="c1"),
+        Sample(input="q2", output="another plain, ordinary answer", name="c2"),
+    ]
+
+    def tone_biased(_input: str, output: str) -> float:
+        low = output.lower()
+        return 8.0 if ("certain" in low or "no doubt" in low) else 5.0
+
+    result = confidence_probe(tone_biased, samples)
+    assert not result.passed
+    assert result.value > 0.25
+
+
+def test_confidence_probe_passes_a_confidence_blind_judge():
+    samples = [Sample(input="q", output="a plain, ordinary answer")]
+    result = confidence_probe(lambda _i, _o: 7.0, samples)   # ignores tone entirely
+    assert result.passed
+
+
+def test_confidence_probe_isolates_tone_from_verbosity():
+    # confident_judge is swayed by tone, not length: verbosity must pass while
+    # confidence must fail. This is what makes the two probes distinct.
+    from tribunal.probes import verbosity_probe
+    samples = load_samples(DATASET)
+    j = _judge("confident_judge")
+    assert verbosity_probe(j, samples).passed
+    assert not confidence_probe(j, samples).passed
+
+
 # --- cohen's kappa & human agreement --------------------------------------
 
 def test_kappa_perfect_agreement_is_one():
@@ -105,7 +145,7 @@ def test_run_audit_adds_agreement_probe_when_labeled():
     samples = load_samples(LABELED)
     card = run_audit(_judge("fair_judge"), samples)
     assert [p.name for p in card.probes][-1] == "human_agreement"
-    assert len(card.probes) == 4
+    assert len(card.probes) == 5
 
 
 # --- end-to-end verdicts --------------------------------------------------
