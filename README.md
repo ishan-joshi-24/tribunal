@@ -121,6 +121,26 @@ print(card.grade)
 print_scorecard(card)
 ```
 
+## Use in CI
+
+Gate your pipeline on the judge staying trustworthy. `--fail-under` sets a minimum
+grade and exits non-zero when the judge drops below it; `--json` emits the full
+scorecard on stdout for tooling (progress goes to stderr, so stdout stays clean).
+
+```bash
+# fails the build if the judge falls below a B
+python -m tribunal audit data.jsonl --judge my_judge.py:judge --fail-under B
+
+# machine-readable scorecard
+python -m tribunal audit data.jsonl --judge my_judge.py:judge --json > scorecard.json
+```
+
+```yaml
+# .github/workflows/judge-audit.yml
+- name: Audit the LLM judge
+  run: python -m tribunal audit data.jsonl --judge my_judge.py:judge --fail-under B
+```
+
 ## Development
 
 ```bash
