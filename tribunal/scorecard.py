@@ -29,6 +29,35 @@ def run_audit(judge: Judge, samples: list[Sample], repeats: int = 5) -> Scorecar
     return Scorecard(probes=probes)
 
 
+# Grades from worst to best, so we can ask "is this grade at least B?".
+GRADE_ORDER = ["F", "D", "C", "B", "A"]
+
+
+def grade_meets(actual: str, minimum: str) -> bool:
+    """True if `actual` is at least as good as `minimum` (A is best, F is worst)."""
+    return GRADE_ORDER.index(actual) >= GRADE_ORDER.index(minimum)
+
+
+def scorecard_to_dict(card: Scorecard) -> dict:
+    """A JSON-serializable view of the scorecard, for CI and tooling."""
+    return {
+        "grade": card.grade,
+        "passed": all(p.passed for p in card.probes),
+        "probes": [
+            {
+                "name": p.name,
+                "value": p.value,
+                "ci_low": p.ci_low,
+                "ci_high": p.ci_high,
+                "passed": p.passed,
+                "detail": p.detail,
+                "flagged": list(p.flagged),
+            }
+            for p in card.probes
+        ],
+    }
+
+
 def print_scorecard(card: Scorecard) -> None:
     print()
     print("  TRIBUNAL , JUDGE TRUST REPORT")

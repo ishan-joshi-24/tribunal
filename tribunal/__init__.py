@@ -7,13 +7,15 @@ from .probes import (
     verbosity_probe,
 )
 from .runner import load_judge, load_samples
-from .scorecard import print_scorecard, run_audit
+from .scorecard import grade_meets, print_scorecard, run_audit, scorecard_to_dict
 from .types import Judge, ProbeResult, Sample, Scorecard
 
 __version__ = "0.1.0"
 __all__ = [
     "run_audit",
     "print_scorecard",
+    "scorecard_to_dict",
+    "grade_meets",
     "load_judge",
     "load_samples",
     "consistency_probe",
