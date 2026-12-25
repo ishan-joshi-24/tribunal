@@ -6,6 +6,7 @@ perturbations, and the end-to-end verdict on the two example judges.
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -162,11 +163,55 @@ def test_biased_judge_is_caught():
     assert card.grade in {"C", "D", "F"}   # a biased, noisy judge must not pass clean
 
 
+# --- CI integration: json output, grade gate, exit codes -------------------
+
+def test_grade_meets_orders_grades():
+    from tribunal.scorecard import grade_meets
+    assert grade_meets("A", "B")        # A clears a B bar
+    assert grade_meets("B", "B")        # equal clears
+    assert not grade_meets("C", "B")    # C is below B
+    assert not grade_meets("F", "D")
+
+
+def test_scorecard_to_dict_is_json_serializable():
+    from tribunal.scorecard import scorecard_to_dict
+    samples = load_samples(DATASET)
+    card = run_audit(_judge("fair_judge"), samples)
+    d = scorecard_to_dict(card)
+    restored = json.loads(json.dumps(d))          # round-trips through JSON
+    assert restored["grade"] == card.grade
+    assert {p["name"] for p in restored["probes"]} == {p.name for p in card.probes}
+    assert all("ci_low" in p and "passed" in p for p in restored["probes"])
+
+
+def test_cli_fail_under_returns_nonzero_for_a_bad_judge():
+    from tribunal.cli import main
+    code = main(["audit", str(DATASET), "--judge", f"{_example()}:judge", "--fail-under", "A"])
+    assert code == 1   # the biased judge never earns an A
+
+
+def test_cli_fail_under_passes_a_good_judge():
+    from tribunal.cli import main
+    code = main(["audit", str(DATASET), "--judge", f"{_example()}:fair_judge", "--fail-under", "C"])
+    assert code == 0   # fair judge clears a C bar on the clean dataset
+
+
+def test_cli_json_output_parses(capsys):
+    from tribunal.cli import main
+    code = main(["audit", str(DATASET), "--judge", f"{_example()}:fair_judge", "--json"])
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)   # stdout must be pure JSON
+    assert "grade" in payload and "probes" in payload
+
+
+def _example() -> Path:
+    return Path(__file__).resolve().parents[1] / "examples" / "biased_judge.py"
+
+
 def _judge(name: str):
     """Load one of the example judges by attribute name."""
     from tribunal.runner import load_judge
-    example = Path(__file__).resolve().parents[1] / "examples" / "biased_judge.py"
-    return load_judge(f"{example}:{name}")
+    return load_judge(f"{_example()}:{name}")
 
 
 if __name__ == "__main__":
