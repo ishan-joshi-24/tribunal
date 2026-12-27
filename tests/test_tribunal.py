@@ -13,7 +13,7 @@ import pytest
 
 from tribunal import Sample, load_samples, run_audit
 from tribunal.perturb import FILLER, add_filler, assert_confidence, degrade
-from tribunal.probes import agreement_probe, confidence_probe
+from tribunal.probes import agreement_probe, confidence_probe, position_probe
 from tribunal.stats import bootstrap_ci, cohens_kappa
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -115,6 +115,43 @@ def test_confidence_probe_isolates_tone_from_verbosity():
     assert not confidence_probe(j, samples).passed
 
 
+# --- position bias --------------------------------------------------------
+
+def test_position_probe_catches_a_position_biased_judge():
+    samples = load_samples(DATASET)
+    # always picks the first slot, so the winner never flips on swap
+    result = position_probe(lambda _i, _a, _b: "A", samples)
+    assert not result.passed
+    assert result.value == 0.0
+
+
+def test_position_probe_passes_an_order_invariant_judge():
+    # picks the fuller answer, so swapping the pair flips the winning slot
+    fair = _pairwise("fair_pairwise")
+    result = position_probe(fair, load_samples(DATASET))
+    assert result.passed
+    assert result.value == 1.0
+
+
+def test_position_probe_reads_messy_verdicts():
+    # a judge that answers "Answer B" / "1" should still be parsed, not crash
+    samples = [Sample(input="q", output="a reasonably long original answer here", name="p")]
+    result = position_probe(lambda _i, a, _b: "Answer A" if "original" in a else "2", samples)
+    assert result.value == 1.0   # it tracks the real answer, so the slot flips
+
+
+def test_run_audit_adds_position_probe_when_pairwise_given():
+    samples = load_samples(DATASET)   # no human labels -> no agreement probe
+    card = run_audit(_judge("fair_judge"), samples, pairwise=_pairwise("fair_pairwise"))
+    assert [p.name for p in card.probes][-1] == "position_bias"
+    assert len(card.probes) == 5   # four core probes + position
+
+
+def test_run_audit_skips_position_probe_without_pairwise():
+    card = run_audit(_judge("fair_judge"), load_samples(DATASET))
+    assert "position_bias" not in {p.name for p in card.probes}
+
+
 # --- cohen's kappa & human agreement --------------------------------------
 
 def test_kappa_perfect_agreement_is_one():
@@ -204,14 +241,37 @@ def test_cli_json_output_parses(capsys):
     assert "grade" in payload and "probes" in payload
 
 
+def test_cli_pairwise_runs_position_probe(capsys):
+    from tribunal.cli import main
+    code = main([
+        "audit", str(DATASET),
+        "--judge", f"{_example()}:fair_judge",
+        "--pairwise", f"{_pairwise_example()}:fair_pairwise",
+        "--json",
+    ])
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert "position_bias" in {p["name"] for p in payload["probes"]}
+
+
 def _example() -> Path:
     return Path(__file__).resolve().parents[1] / "examples" / "biased_judge.py"
+
+
+def _pairwise_example() -> Path:
+    return Path(__file__).resolve().parents[1] / "examples" / "pairwise_judge.py"
 
 
 def _judge(name: str):
     """Load one of the example judges by attribute name."""
     from tribunal.runner import load_judge
     return load_judge(f"{_example()}:{name}")
+
+
+def _pairwise(name: str):
+    """Load one of the example pairwise judges by attribute name."""
+    from tribunal.runner import load_judge
+    return load_judge(f"{_pairwise_example()}:{name}")
 
 
 if __name__ == "__main__":
