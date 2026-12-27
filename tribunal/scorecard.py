@@ -6,16 +6,24 @@ from .probes import (
     confidence_probe,
     consistency_probe,
     discrimination_probe,
+    position_probe,
     verbosity_probe,
 )
-from .types import Judge, Sample, Scorecard
+from .types import Judge, PairwiseJudge, Sample, Scorecard
 
 
-def run_audit(judge: Judge, samples: list[Sample], repeats: int = 5) -> Scorecard:
+def run_audit(
+    judge: Judge,
+    samples: list[Sample],
+    repeats: int = 5,
+    pairwise: PairwiseJudge | None = None,
+) -> Scorecard:
     """Run the full probe battery against a judge.
 
     The human-agreement probe runs only when the dataset carries human scores;
-    otherwise it is skipped, so no labels are required for the core audit.
+    otherwise it is skipped, so no labels are required for the core audit. The
+    position-bias probe runs only when a `pairwise` judge is supplied, since
+    position bias exists only in a head-to-head comparison.
     """
     probes = [
         consistency_probe(judge, samples, repeats=repeats),
@@ -26,6 +34,8 @@ def run_audit(judge: Judge, samples: list[Sample], repeats: int = 5) -> Scorecar
     agreement = agreement_probe(judge, samples)
     if agreement is not None:
         probes.append(agreement)
+    if pairwise is not None:
+        probes.append(position_probe(pairwise, samples))
     return Scorecard(probes=probes)
 
 

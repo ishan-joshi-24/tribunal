@@ -12,7 +12,7 @@ from .scorecard import grade_meets, print_scorecard, run_audit, scorecard_to_dic
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="tribunal",
-        description="Audit an LLM judge for trust: consistency, verbosity/confidence bias, discrimination, and (optionally) human agreement.",
+        description="Audit an LLM judge for trust: consistency, verbosity/confidence bias, discrimination, position bias (optional), and (optionally) human agreement.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -20,6 +20,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("dataset", help="JSONL of samples the judge grades.")
     p.add_argument("--judge", required=True, help="Judge callable as 'file.py:function_name'.")
     p.add_argument("--repeats", type=int, default=5, help="Runs per sample for the consistency probe.")
+    p.add_argument(
+        "--pairwise",
+        default=None,
+        metavar="FILE:FN",
+        help="Optional pairwise judge '(input, answer_a, answer_b) -> A|B' as 'file.py:function_name', to run the position-bias probe.",
+    )
     p.add_argument("--json", action="store_true", help="Emit the scorecard as JSON on stdout (for CI/tooling).")
     p.add_argument(
         "--fail-under",
@@ -33,9 +39,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "audit":
         samples = load_samples(args.dataset)
         judge = load_judge(args.judge)
+        pairwise = load_judge(args.pairwise) if args.pairwise else None
         # Progress goes to stderr so --json stdout stays machine-parseable.
         print(f"Auditing {args.judge} over {len(samples)} samples (repeats={args.repeats})...", file=sys.stderr)
-        card = run_audit(judge, samples, repeats=args.repeats)
+        card = run_audit(judge, samples, repeats=args.repeats, pairwise=pairwise)
 
         if args.json:
             print(json.dumps(scorecard_to_dict(card), indent=2))

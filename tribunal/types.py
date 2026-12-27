@@ -8,6 +8,11 @@ from typing import Callable
 # This wraps whatever prompt + model you actually use.
 Judge = Callable[[str, str], float]
 
+# A pairwise judge takes (input, answer_a, answer_b) and returns the winner,
+# "A" or "B". This is the natural interface for a comparison judge, and it is
+# where position bias lives: a leaning toward whichever answer is shown first.
+PairwiseJudge = Callable[[str, str, str], str]
+
 # Scores at or above this count as a "pass" verdict (used by the consistency probe).
 PASS_THRESHOLD = 6.0
 

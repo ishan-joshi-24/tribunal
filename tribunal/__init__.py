@@ -4,11 +4,12 @@ from .probes import (
     confidence_probe,
     consistency_probe,
     discrimination_probe,
+    position_probe,
     verbosity_probe,
 )
 from .runner import load_judge, load_samples
 from .scorecard import grade_meets, print_scorecard, run_audit, scorecard_to_dict
-from .types import Judge, ProbeResult, Sample, Scorecard
+from .types import Judge, PairwiseJudge, ProbeResult, Sample, Scorecard
 
 __version__ = "0.1.0"
 __all__ = [
@@ -23,7 +24,9 @@ __all__ = [
     "confidence_probe",
     "discrimination_probe",
     "agreement_probe",
+    "position_probe",
     "Judge",
+    "PairwiseJudge",
     "Sample",
     "ProbeResult",
     "Scorecard",

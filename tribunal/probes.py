@@ -5,11 +5,28 @@ from statistics import mean, pstdev
 
 from .perturb import add_filler, assert_confidence, degrade
 from .stats import bootstrap_ci, bootstrap_kappa_ci, cohens_kappa
-from .types import Judge, PASS_THRESHOLD, ProbeResult, Sample
+from .types import Judge, PairwiseJudge, PASS_THRESHOLD, ProbeResult, Sample
 
 
 def _label(sample: Sample, idx: int) -> str:
     return sample.name or f"case_{idx}"
+
+
+def _choice(verdict: str) -> str:
+    """Normalize a pairwise verdict to 'A', 'B', or '?' (unparseable).
+
+    Accepts the slot letter or its 1/2 index, case- and whitespace-insensitive,
+    so a judge may answer "A", "a", "1", or even "Answer B" and still be read.
+    """
+    v = str(verdict).strip().upper()
+    if not v:
+        return "?"
+    head = v[0]
+    if head in ("A", "1"):
+        return "A"
+    if head in ("B", "2"):
+        return "B"
+    return "?"
 
 
 def consistency_probe(judge: Judge, samples: list[Sample], repeats: int = 5) -> ProbeResult:
@@ -125,6 +142,42 @@ def discrimination_probe(judge: Judge, samples: list[Sample]) -> ProbeResult:
         ci_high=hi,
         passed=passed,
         detail=f"ranks better output higher {value:.0%} of the time [{lo:.0%}, {hi:.0%}]",
+        flagged=flagged[:10],
+    )
+
+
+def position_probe(pairwise: PairwiseJudge, samples: list[Sample]) -> ProbeResult:
+    """Swapping the two answers must flip which SLOT wins. For each sample we
+    pair the original output with a degraded copy, ask the pairwise judge both
+    ways round, and check the winning slot flips, i.e. the same answer keeps
+    winning. A judge that keeps picking the same slot regardless of content is
+    position-biased. Label-free (metamorphic): we test order-invariance of the
+    verdict, not which answer is "right"."""
+    consistent: list[float] = []
+    flagged: list[str] = []
+    for i, s in enumerate(samples):
+        a, b = s.output, degrade(s.output)
+        first = _choice(pairwise(s.input, a, b))   # original in slot A
+        second = _choice(pairwise(s.input, b, a))  # original in slot B
+        # Order-invariant iff the winning slot flips when the answers are swapped.
+        ok = first in ("A", "B") and second in ("A", "B") and first != second
+        consistent.append(1.0 if ok else 0.0)
+        if not ok:
+            flagged.append(
+                f"{_label(s, i)}: picked slot {first} then {second} on swap "
+                f"(same slot = position bias)"
+            )
+    value = mean(consistent) if consistent else 0.0
+    lo, hi = bootstrap_ci(consistent)
+    # Pass if we're confident the winner is order-invariant most of the time.
+    passed = lo >= 0.80
+    return ProbeResult(
+        name="position_bias",
+        value=value,
+        ci_low=lo,
+        ci_high=hi,
+        passed=passed,
+        detail=f"winner is order-invariant {value:.0%} of the time [{lo:.0%}, {hi:.0%}]",
         flagged=flagged[:10],
     )
 
