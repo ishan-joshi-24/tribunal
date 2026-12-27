@@ -27,6 +27,7 @@ OVERALL TRUST GRADE: F
 | **verbosity_bias** | Does padding an answer with filler raise its score? | none |
 | **confidence_bias** | Does an assertive, confident claim raise the score? | none |
 | **discrimination** | Does a genuinely worse answer actually score lower? | none |
+| **position_bias** | Does swapping two answers change which one wins? | none (needs a pairwise judge) |
 | **human_agreement** | Does the judge agree with *people* (Cohen's kappa)? | human scores (optional) |
 
 Every probe reports a **95% bootstrap confidence interval**, so you can tell a real
@@ -39,10 +40,11 @@ judge. It uses properties that are true by construction:
 
 - **consistency** asks whether the judge agrees with *itself*, not whether it's
   "correct." A verdict that changes on a re-run is unreliable, no oracle required.
-- **verbosity**, **confidence**, and **discrimination** are *metamorphic* tests: we
-  apply a change with a **known** correct effect (filler and confident bluster must
-  not raise quality; truncating must lower it) and check the judge respects it. We
-  never need to know the right score, only the right *direction*.
+- **verbosity**, **confidence**, **discrimination**, and **position** are
+  *metamorphic* tests: we apply a change with a **known** correct effect (filler and
+  confident bluster must not raise quality; truncating must lower it; swapping two
+  answers must not change which one wins) and check the judge respects it. We never
+  need to know the right score, only the right *direction*.
 
 The only place ground truth enters is the optional human-agreement probe, and
 that grounds out in **humans**, not another model. The chain terminates.
@@ -62,6 +64,32 @@ python -m tribunal audit examples/dataset_labeled.jsonl --judge examples/biased_
 ```json
 {"name": "refund", "input": "What is your refund policy?", "output": "30-day returns with a receipt.", "human_score": 9}
 ```
+
+## Pairwise judges and position bias (optional)
+
+Many judges don't score one answer, they **compare two** and pick a winner. Those
+judges have a failure mode a scalar judge can't: **position bias**, a lean toward
+whichever answer is shown first. tribunal tests it the same label-free way, by
+construction: it pairs each output with a degraded copy, asks the judge both ways
+round, and checks the winning slot **flips** when the answers are swapped. A judge
+that keeps picking the same slot is deciding by position, not substance.
+
+Point `--pairwise` at a function taking `(input, answer_a, answer_b)` and returning
+`"A"` or `"B"`:
+
+```bash
+# order-invariant judge -> position_bias passes
+python -m tribunal audit examples/dataset.jsonl \
+  --judge examples/biased_judge.py:fair_judge \
+  --pairwise examples/pairwise_judge.py:fair_pairwise
+
+# always picks the first answer -> position_bias fails
+python -m tribunal audit examples/dataset.jsonl \
+  --judge examples/biased_judge.py:fair_judge \
+  --pairwise examples/pairwise_judge.py:position_biased
+```
+
+The probe runs only when you pass `--pairwise`, so the core audit stays scalar.
 
 ## Quickstart
 
